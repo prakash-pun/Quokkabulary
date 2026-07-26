@@ -92,6 +92,23 @@ final class WordStore {
         words.first { $0.id == id }
     }
 
+    // MARK: - French unit support
+
+    var hasFrenchContent: Bool {
+        words.contains { $0.language == "fr" }
+    }
+
+    func wordsInUnit(_ unit: String) -> [VocabWord] {
+        words.filter { $0.unit == unit }
+             .sorted { ($0.order ?? 0) < ($1.order ?? 0) }
+    }
+
+    func unitProgress(for unit: String) -> (seen: Int, total: Int) {
+        let unitWords = wordsInUnit(unit)
+        let seen = unitWords.filter { $0.learned || $0.notifiedAt != nil }.count
+        return (seen, unitWords.count)
+    }
+
     // MARK: - Stats
 
     var totalLearned: Int {
@@ -186,7 +203,11 @@ final class WordStore {
 
     private init() {
         load()
-        seedIfNeeded()
+        if words.isEmpty {
+            seedFromBundle()
+        } else {
+            mergeNewSeedWords()
+        }
     }
 
     private func mutate(_ id: UUID, transform: (inout VocabWord) -> Void) {
@@ -209,13 +230,27 @@ final class WordStore {
         words = (try? decoder.decode([VocabWord].self, from: data)) ?? []
     }
 
-    private func seedIfNeeded() {
-        guard words.isEmpty,
-              let url = Bundle.main.url(forResource: "seed-words", withExtension: "json"),
+    private func seedFromBundle() {
+        guard let url = Bundle.main.url(forResource: "seed-words", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         words = (try? decoder.decode([VocabWord].self, from: data)) ?? []
         if !words.isEmpty { save() }
+    }
+
+    // Merges any seed words not yet in the store — runs on every launch for existing users,
+    // so new content (French units, etc.) added to the bundle appears automatically.
+    private func mergeNewSeedWords() {
+        guard let url = Bundle.main.url(forResource: "seed-words", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let allSeedWords = try? decoder.decode([VocabWord].self, from: data) else { return }
+        let existingIDs = Set(words.map { $0.id })
+        let newWords = allSeedWords.filter { !existingIDs.contains($0.id) }
+        guard !newWords.isEmpty else { return }
+        words.append(contentsOf: newWords)
+        save()
     }
 }

@@ -20,6 +20,8 @@ struct VocabWord: Identifiable, Codable {
     let definition: String
     let example: String
     let language: String
+    let unit: String?   // e.g. "alphabet", "numbers"; nil for general vocabulary
+    let order: Int?     // position within the unit; nil for general vocabulary
 
     var learned: Bool
     var reviewAfter: Date?
@@ -45,6 +47,8 @@ struct VocabWord: Identifiable, Codable {
         definition: String,
         example: String,
         language: String = "en",
+        unit: String? = nil,
+        order: Int? = nil,
         learned: Bool = false,
         reviewAfter: Date? = nil,
         notifiedAt: Date? = nil,
@@ -57,6 +61,8 @@ struct VocabWord: Identifiable, Codable {
         self.definition = definition
         self.example = example
         self.language = language
+        self.unit = unit
+        self.order = order
         self.learned = learned
         self.reviewAfter = reviewAfter
         self.notifiedAt = notifiedAt
@@ -73,6 +79,8 @@ struct VocabWord: Identifiable, Codable {
         definition = try c.decode(String.self, forKey: .definition)
         example = try c.decode(String.self, forKey: .example)
         language = try c.decode(String.self, forKey: .language)
+        unit = try c.decodeIfPresent(String.self, forKey: .unit)
+        order = try c.decodeIfPresent(Int.self, forKey: .order)
         learned = try c.decodeIfPresent(Bool.self, forKey: .learned) ?? false
         reviewAfter = try c.decodeIfPresent(Date.self, forKey: .reviewAfter)
         notifiedAt = try c.decodeIfPresent(Date.self, forKey: .notifiedAt)

@@ -13,6 +13,10 @@ struct MainTabView: View {
             WordBankView()
                 .tabItem { Label("Word Bank", systemImage: "books.vertical.fill") }
                 .tag(1)
+
+            FrenchHomeView()
+                .tabItem { Label("French", systemImage: "globe") }
+                .tag(2)
         }
         .onChange(of: deepLinkState.pendingWordID) { _, id in
             if id != nil { selectedTab = 0 }

@@ -32,6 +32,7 @@ struct WordBankView: View {
                                 .foregroundStyle(Color("QuokkabularyPrimary"))
                         }
                     }
+
                 }
                 if !filteredLearned.isEmpty {
                     Section {

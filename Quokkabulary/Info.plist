@@ -3,12 +3,12 @@
 <plist version="1.0">
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array/>
+	<array>
+		<string>com.prakashpun.quokkabulary.refresh</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
 	</array>
-	<key>com.prakashpun.quokkabulary.refresh</key>
-	<string></string>
 </dict>
 </plist>

@@ -44,12 +44,26 @@ final class NotificationScheduler {
         guard !UserDefaults.standard.bool(forKey: "notificationsPaused") else { return }
 
         let startHour = UserDefaults.standard.storedInt(forKey: "wakingStartHour", default: 8)
-        let endHour = UserDefaults.standard.storedInt(forKey: "wakingEndHour", default: 22)
-        let freqMins = UserDefaults.standard.storedInt(forKey: "notificationFrequencyMinutes", default: 60)
+        let endHour   = UserDefaults.standard.storedInt(forKey: "wakingEndHour",   default: 22)
+        let freqMins  = UserDefaults.standard.storedInt(forKey: "notificationFrequencyMinutes", default: 60)
 
         let pending = await center.pendingNotificationRequests()
         let slotsAvailable = max(0, 60 - pending.count)
         guard slotsAvailable > 0 else { return }
+
+        // Build a set of already-occupied time slots so we never put two words at the same minute.
+        // Without this guard, every app-foreground triggers another scheduling pass that collides
+        // with the existing pending notifications, causing multiple banners to fire simultaneously.
+        var occupiedSlots = Set<String>()
+        for req in pending {
+            if let trigger = req.trigger as? UNCalendarNotificationTrigger {
+                let c = trigger.dateComponents
+                if let y = c.year, let mo = c.month, let d = c.day,
+                   let h = c.hour, let mi = c.minute {
+                    occupiedSlots.insert("\(y)-\(mo)-\(d)-\(h)-\(mi)")
+                }
+            }
+        }
 
         var wordQueue = WordStore.shared.nextWordsToNotify(count: slotsAvailable)
         guard !wordQueue.isEmpty else { return }
@@ -69,11 +83,18 @@ final class NotificationScheduler {
                 guard scheduledCount < slotsAvailable, !wordQueue.isEmpty else { break outer }
 
                 var comps = calendar.dateComponents([.year, .month, .day], from: dayStart)
-                comps.hour = minuteOffset / 60
+                comps.hour   = minuteOffset / 60
                 comps.minute = minuteOffset % 60
                 comps.second = 0
 
                 guard let fireDate = calendar.date(from: comps), fireDate > now else {
+                    minuteOffset += freqMins
+                    continue
+                }
+
+                // Skip this slot if a notification is already pending here
+                let key = "\(comps.year ?? 0)-\(comps.month ?? 0)-\(comps.day ?? 0)-\(comps.hour ?? 0)-\(comps.minute ?? 0)"
+                guard !occupiedSlots.contains(key) else {
                     minuteOffset += freqMins
                     continue
                 }
